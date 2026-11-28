@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.venv*/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+build/
+dist/
+
+# Secrets / local configuration
+.env
+.env.*
+!.env.example
+
+# Generated data (regenerate with `make generate`)
+data/*.jsonl
+data/distill_report.json
+!data/.gitkeep
+
+# Evaluation artifacts
+eval/results/*
+!eval/results/.gitkeep
+
+# Training artifacts
+training/output*/
+*.gguf
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.ckpt
+models/
+wandb/
+.hf-cache/
+*.tar.gz
+
+# Third-party datasets (CC BY 4.0 etc.): keep local, attribute in the README
+data/external/
+.orchestra/state/
+
+# Local credentials file used for unattended runs
+secrets.env
