@@ -1,5 +1,7 @@
 # Process log: building and honestly evaluating o11y-alert-tuner-4b
 
+> **Voice.** This log was written by the AI coding assistant that worked on the project, as a working journal. "I" and "my" mean the assistant; "the author" is the human who runs the cluster and owns the project.
+
 This is the story of the project, written for people who want to learn from it: what we built, what
 the numbers were, and above all **what we got wrong and how we found out**. It is kept up to date as
 work continues (append to the timeline; do not rewrite history). Exact commands live in `README.md`,
@@ -148,7 +150,7 @@ The Q4 base scored similarly (hard 40.4%, simulator 47.9%).
 
 
 ### 4.9 Real-world validation by the platform engineer (ground truth for the live cluster)
-**Terminology:** throughout this log, "platform engineer" means a separate AI agent session with read access to the cluster's metrics store and Git history, not a human. Its labels are reference labels, and the cluster's owner has reviewed and accepted them while noting that the classes are hard to apply even for a human (acceptance, not an independent second labelling).
+**Terminology:** throughout this log, "platform engineer" means a separate AI agent session with read access to the cluster's metrics store and Git history, not a human. Its labels are reference labels, and the project's author has reviewed and accepted them while noting that the classes are hard to apply even for a human (acceptance, not an independent second labelling).
 The cluster's platform engineer (a second agent session that knows the estate) classified every alert that fired and checked every dead
 candidate against the live metrics store and the repository. Scorecard for v0.3 with the three-sample consensus gate (12 alerts that fired in about
 two days):
@@ -202,18 +204,18 @@ Next: the only change not yet tried that costs nothing extra is completion-only 
 Reading: the large general model writes valid PromQL but over-reacts like the small untouched one (it flags about 4 in 5 healthy alerts as problems).
 The teacher was never the ceiling: during distillation it was told the correct label and only wrote the diagnosis and patch, so its own judgement was not what was copied.
 Caveats: thinking mode was not tested (a previous thinking-mode run cost about $10, so it was deliberately skipped); both sets are synthetic or derived from public rules, so the gap is
-probably somewhat overstated; the real-cluster test (16/21) is the more honest number. Only the simulator and hard sets were sent to the teacher API (the hard set contains the owner's
+probably somewhat overstated; the real-cluster test (16/21) is the more honest number. Only the simulator and hard sets were sent to the teacher API (the hard set contains the author's
 alert rule texts, no live statistics).
 
 ### 4.13 Is the training data safe to publish? (scan on 2026-11-27)
-`data/train_v4.jsonl` (7,144 rows, 1,145 distinct alert names): no cluster-specific names, domains, IPs or secrets found (0 hits for the owner's namespaces, domains, private IP ranges, key
-prefixes); 14 rows share a generic alert name with the owner's live rules (EtcdNoLeader, TargetDown, KubePodCrashLooping, ...) and 4 contain an identical expression: all standard rules from
+`data/train_v4.jsonl` (7,144 rows, 1,145 distinct alert names): no cluster-specific names, domains, IPs or secrets found (0 hits for the author's namespaces, domains, private IP ranges, key
+prefixes); 14 rows share a generic alert name with the author's live rules (EtcdNoLeader, TargetDown, KubePodCrashLooping, ...) and 4 contain an identical expression: all standard rules from
 public rule sets. Still required before publishing: attribution (awesome-prometheus-alerts is CC BY 4.0; kube-prometheus, VictoriaMetrics, Thanos, Rook, OpenShift CMO are Apache-2.0 with notices),
 a read of the teacher provider's terms for training on its outputs, and NOT publishing: `data/live_inputs.jsonl`, `data/live_labels.csv`, `data/live_truth.jsonl` and the hard set (cluster alert names and
 the engineer's notes). Several early data files are tracked in git despite `.gitignore` and the history contains the label guesses, so publish from a fresh export, not the repository history.
 
 ### 4.14 Plain Prometheus support (T18) and what testing it against a real Prometheus found
-Question from the owner: is this not compatible with Alertmanager and Grafana? Alertmanager was already used (silence counts); Grafana-managed alerts are not PromQL rule files and stay unsupported.
+Question from the author: is this not compatible with Alertmanager and Grafana? Alertmanager was already used (silence counts); Grafana-managed alerts are not PromQL rule files and stay unsupported.
 A code audit found three incompatibilities for plain Prometheus; a worker (T18, $0.17) fixed them, and a real Prometheus 3.16 + Alertmanager with six alerts of known behaviour found more:
 1. The series-existence probe sent `start=-3d`, a VictoriaMetrics-only syntax. Prometheus answers HTTP 400, the error was swallowed, and every alert would have come out `unknown`. The worker found that `alert_tuner/pipeline.py` carried a second copy of the same bug (my audit had missed it).
 2. `distinct_series` came only from vmalert's `lastSeriesFetched`; Prometheus has no such field, so every rule would have had a null, which the model never saw in training. It is now counted from the expression's selectors.
@@ -225,7 +227,7 @@ Lesson: offline tests with fakes proved the code agreed with itself; two of the 
 
 ### 4.15 Publishing prep: what the scrub found
 Staged a clean copy outside git history with an allowlist export script (kept outside the repo because its pattern list is itself private). Findings: (1) the repo had **no LICENSE file**
-(Apache-2.0 staged, to be approved by the owner); (2) my own v5-prep commit had swept six tokenizer/config files from `training/output-v*` into git (weights were protected by
+(Apache-2.0 staged, to be approved by the author); (2) my own v5-prep commit had swept six tokenizer/config files from `training/output-v*` into git (weights were protected by
 `*.safetensors`/`*.gguf` ignores, the folders were not): untracked and `.gitignore` fixed; (3) cluster-specific strings were limited to a default repo path, one alert name, handoff notes and absolute paths
 in data reports; after scrubbing, a scan of the staged tree finds 0 private patterns and its 64 files pass the test suite on their own.
 
@@ -249,7 +251,7 @@ Consistency, three samples per case (sample 0 at temperature 0, two at 0.7; `--s
 Pre-registered bar (set before the run): simulator healthy safety >= 90 (**met**, 93.3), live truth >= 18/21 (**not met**, 16/21), hold-outs promtool >= 97 and Patch OK >= 95 (**met**), edge 96/96 (**not met**, 95/96).
 Honest reading: v5 is better on every independent measure that can move (simulator +3.4 class and +6.6 healthy safety; consistency +3.7 points Pass^3; valid-PromQL 98-100 on all hold-outs).
 The live-truth bar was a mistake of mine: the five misses are not trainable (three truly flapping alerts whose numbers show no flapping, and two quiet probes whose input series count was
-measured wrongly on the live cluster), so no model could have reached 18. Hold-out class accuracy dipped 2-3 points (n=100, within +/-9 noise). Decision: treat v5 as the final candidate; the owner confirms.
+measured wrongly on the live cluster), so no model could have reached 18. Hold-out class accuracy dipped 2-3 points (n=100, within +/-9 noise). Decision: treat v5 as the final candidate; the author confirms.
 Loss logging note: the training log showed no loss lines during the run (stdout buffering over ssh); the loss history was read from the epoch-1 checkpoint instead (1.04 at step 10 to 0.36 at step 430; it is lower-bounded by harder answer tokens, so it is not comparable with v0.4's 0.15 which averaged over every token).
 Run problems: the import to the GPU PC failed (**its disk was full**), the script fell back to the CPU (about 10 hours of evals) and I stopped it, removed the superseded v3 model from the PC (its GGUF stays in the local bundle), imported v5 and re-ran the evals there.
 Cost: pod 15:33-17:07 = 94 min at $0.89/h = about $1.4. Total RunPod spend v0.2 to v5 is about $5.6 of the $10 budget (earlier running estimates in this log were rougher).
@@ -261,16 +263,16 @@ Still to do before publishing, in priority order: behavioural verification of pa
 
 ### 4.18 Release preparation (2026-11-27, nothing uploaded)
 Q4_K_M build of v5 (2.5 GB) on the GPU PC: simulator 95.4% class / 90.8% healthy safety (Q8: 96.7 / 93.3), hold-outs 96% class, 99% valid PromQL, Patch OK 96% (Q8 98.7-100), live truth 16/21, same class as Q8 on 233/240, 94/96, 99/100, 99/100 cases.
-Decisions made without the owner: (1) LICENSE = Apache-2.0 (the base model is Apache-2.0; added to the repo, it had none); (2) the "behavioural patch check" with `promtool test rules` was dropped: the simulator generates firing statistics, not the underlying metric series for 240 arbitrary
+Decisions made without the author: (1) LICENSE = Apache-2.0 (the base model is Apache-2.0; added to the repo, it had none); (2) the "behavioural patch check" with `promtool test rules` was dropped: the simulator generates firing statistics, not the underlying metric series for 240 arbitrary
 expressions, so any invented series would be as circular as the heuristic it replaces; fix quality evidence stays: valid PromQL, structural checks, replay on a real cluster (2 correct proposals) and human review. This is a stated limitation; (3) the dataset is released under CC BY 4.0 with attribution of its sources.
 Staged for upload in `~/publish/`: `staging/` (code, scrubbed copy, 0 private-pattern hits, tests pass standalone), `hf-model/` (Q8, Q4, adapter, Modelfile, system prompt, model card, SHA256SUMS), `hf-dataset/` (7,144 rows + card), `reports/` (comparison pages). The GPU PC disk filled twice (stale partial imports); restarting its Ollama service cleared it.
 
 ### 4.19 Real-cluster comparison with the same 21 alerts (identical inputs and prompt, temperature 0)
 Untouched Qwen3-4B (Q8): **1/21** (called 17 healthy alerts noisy or dead, 3 flapping alerts noisy). DeepSeek Flash, thinking off: **10/21** (8 quiet healthy alerts called dead, 1 flapping called healthy, 1 flapping noisy, 1 healthy noisy). v0.5: **16/21**.
-Only this set sends cluster alert rule texts and statistics to an external API; this was done once, at the owner's explicit request (the rules are already public in the owner's GitOps repository). The reference labels come from a separate agent session and were accepted by the cluster's owner (not an independent second labelling).
+Only this set sends cluster alert rule texts and statistics to an external API; this was done once, at the author's explicit request (the rules are already public in the author's GitOps repository). The reference labels come from a separate agent session and were accepted by the project's author (not an independent second labelling).
 
-### 4.20 The classes are fuzzy, even for the owner (2026-11-27)
-Reviewing the 25 real alerts, the cluster's owner accepted the agent's labels but said they could not classify most of them by hand. That is a finding about the task: the classes are defined by thresholds on counts
+### 4.20 The classes are fuzzy, even for the author (2026-11-27)
+Reviewing the 25 real alerts, the project's author accepted the agent's labels but said they could not classify most of them by hand. That is a finding about the task: the classes are defined by thresholds on counts
 (flaps at least 25% of fires, noisy at most 10%), real alerts sit on those lines (3 flaps in 11 fires is flapping by the rule and plausibly an incident by judgement), and the agent's labels used context
 (runbook, metrics, Git history) that neither a human reading the statistics nor the model sees. So a model cannot be more consistent than the labels, and the 16/21 is bounded by label ambiguity as well as model error.
 Next iteration: an explicit "unsure" option for model and labellers; two labellers per alert with disagreement recorded (the ceiling); label twice, once from the model's inputs and once with full context;

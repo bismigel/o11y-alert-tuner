@@ -36,7 +36,7 @@ treats the model's "dead" as a candidate only, and replays any patch over your h
 
 ## Status and limits
 
-- Validated on synthetic and public-rule evaluations and on **one** homelab cluster (21 alerts with reference labels that came from an agent session and were accepted by the cluster's owner, who notes the classes are hard to apply even by hand): see the results below.
+- Validated on synthetic and public-rule evaluations and on **one** homelab cluster (21 alerts with reference labels that came from an agent session and that I reviewed and accepted, though I find the classes hard to apply by hand myself): see the results below.
 - It misses flapping that the numbers do not show, and needs days of history. Prometheus-style rules only; Grafana-managed alerting is not supported.
 - Treat it as a triage assistant. Do not apply a patch unreviewed.
 
@@ -51,7 +51,7 @@ All numbers: 240 cases, temperature 0, Q8_0 GGUF. The simulator eval is independ
 | Simulator: healthy safety | 0.0% | 21.7% | **93.3%** |
 | Hard eval: right class / healthy safety | 45.4 / 0.0 | 60.8 / 25.0 | **98.3 / 96.7** |
 | Valid PromQL patches (promtool, hold-outs) | 77-82% | 98-100% | **99-100%** |
-| Real cluster, 21 model-judged alerts (reference labels from a separate agent session with access to the cluster's metrics and Git; accepted by the cluster's owner) | 1/21 | 10/21 | 16/21 |
+| Real cluster, 21 model-judged alerts (reference labels from a separate agent session with access to the cluster's metrics and Git; I reviewed and accepted them) | 1/21 | 10/21 | 16/21 |
 
 It is a **triage assistant, not an autopilot**: it proposes reviewable pull requests behind an evidence gate, 3-sample agreement and a deterministic dead-alert check.
 Known weaknesses (flapping that the numbers do not show, probes from a single vantage, very short history) and every mistake made on the way are in
